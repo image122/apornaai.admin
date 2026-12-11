@@ -1,30 +1,19 @@
-name: Build APK from ZIP
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unzip project
+        run: for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d src; done; true
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v3
-        with: { gradle-version: 8.9 }
-      - name: Unzip and build every ZIP in the repo root
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Build
         run: |
-          mkdir -p out
-          shopt -s nullglob
-          for z in *.zip; do
-            n=$(basename "$z" .zip)
-            mkdir -p "_b/$n"
-            unzip -oq "$z" -d "_b/$n"
-            root=$(dirname "$(find "_b/$n" -name settings.gradle.kts | head -1)")
-            (cd "$root" && gradle :app:assembleDebug --no-daemon)
-            cp "$root"/app/build/outputs/apk/debug/*.apk "out/$n.apk"
-          done
+          cd "$(dirname "$(find . -name settings.gradle | head -n1)")"
+          gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
-        with:
-          name: APKs
-          path: out/*.apk
+        with: { name: APORNA-AI-apk, path: '**/outputs/apk/debug/*.apk' }
